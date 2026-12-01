@@ -90,7 +90,6 @@ export function newItemId(): string {
   return `${Date.now().toString(36)}-${counter}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
-export const casePrice = 2.5;
 export const startingBalance = 100;
 const balanceKey = "case-lab-balance";
 
