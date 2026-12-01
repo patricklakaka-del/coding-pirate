@@ -1425,3 +1425,144 @@ p {
   max-height: 8.5rem;
   overflow-y: auto;
 }
+
+/* Responsive layout: phones, tablets and large desktops */
+html,
+body {
+  overflow-x: clip;
+}
+
+.site-shell > *,
+.upgrader-panel > *,
+.upgrader-targets-wrap,
+.opening-panel,
+.odds-panel {
+  min-width: 0;
+}
+
+.chip-row {
+  flex-wrap: wrap;
+}
+
+.case-picker {
+  max-height: 9.5rem;
+  padding: 2px;
+  scrollbar-width: thin;
+}
+
+.odds-panel {
+  overflow-x: auto;
+}
+
+.odds-table {
+  min-width: 480px;
+}
+
+.upgrader-targets-wrap {
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+@media (min-width: 1600px) {
+  .site-shell {
+    width: min(100% - 120px, 1440px);
+  }
+
+  .pool-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 761px) and (max-width: 1100px) {
+  .site-shell {
+    width: min(100% - 48px, 960px);
+  }
+
+  .hero {
+    grid-template-columns: 1fr;
+  }
+
+  .case-visual {
+    min-height: 320px;
+  }
+
+  .pool-grid,
+  .recent-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .upgrader-panel {
+    grid-template-columns: minmax(200px, 240px) minmax(0, 1fr);
+    gap: 20px;
+  }
+}
+
+@media (max-width: 760px) {
+  .topbar nav {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: 6px;
+  }
+
+  .section-title {
+    flex-wrap: wrap;
+  }
+
+  .section-note {
+    max-width: none;
+    padding-top: 0;
+    text-align: left;
+  }
+
+  .inventory-grid {
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  }
+
+  .upgrader-targets {
+    grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  }
+
+  .upgrader-targets-wrap {
+    max-height: 60vh;
+  }
+
+  .footer {
+    padding-bottom: 64px;
+  }
+
+  .balance-corner {
+    right: 8px;
+    bottom: 8px;
+    padding: 6px 10px;
+    font-size: 10px;
+  }
+
+  .balance-corner strong {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 480px) {
+  .topbar nav {
+    gap: 6px 12px;
+  }
+
+  .opening-panel {
+    margin-inline: 0;
+  }
+
+  .section-note {
+    max-width: none;
+  }
+
+  .wheel {
+    width: 190px;
+  }
+}
+
+@media (pointer: coarse) {
+  .chip,
+  .st-toggle {
+    min-height: 40px;
+  }
+}
