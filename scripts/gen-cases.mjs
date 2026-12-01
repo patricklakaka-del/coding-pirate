@@ -1,0 +1,146 @@
+// Regenerates src/generated-cases.ts and public/skins from the ByMykel CSGO-API.
+// Run manually with `node scripts/gen-cases.mjs`; it is not part of `npm run verify`.
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const skinDir = join(root, "public", "skins");
+mkdirSync(skinDir, { recursive: true });
+
+const api = "https://raw.githubusercontent.com/ByMykel/CSGO-API/main/public/api/en/crates.json";
+const skip = new Set(["Recoil Case", "Fever Case"]);
+const tierOf = {
+  rarity_rare_weapon: ["mil-spec", "Mil-Spec", 79.92],
+  rarity_mythical_weapon: ["restricted", "Restricted", 15.98],
+  rarity_legendary_weapon: ["classified", "Classified", 3.2],
+  rarity_ancient_weapon: ["covert", "Covert", 0.64],
+};
+const rareChance = 0.26;
+
+const slug = (text) =>
+  text
+    .toLowerCase()
+    .replace(/★/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
+function hash(text) {
+  let h = 2166136261;
+  for (const ch of text) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  return h / 2 ** 32;
+}
+
+const popular = /^(AK-47|AWP|M4A4|M4A1-S|Desert Eagle|USP-S|Glock-18)$/;
+const finishValue = [
+  [/Fade|Case Hardened|Crimson Web|Doppler|Tiger Tooth/i, 380],
+  [/Slaughter|Ultraviolet|Damascus/i, 230],
+  [/Vanilla/i, 150],
+];
+const knifeFactor = [
+  [/Karambit/i, 2],
+  [/Butterfly/i, 1.8],
+  [/M9 Bayonet|Talon|Skeleton/i, 1.5],
+  [/Bayonet|Flip|Kukri|Survival|Nomad/i, 1],
+  [/Gut|Huntsman|Bowie|Classic|Paracord/i, 0.8],
+  [/Falchion|Navaja|Stiletto|Ursus|Shadow/i, 0.55],
+];
+
+function price(item, tier, rare) {
+  const noise = 0.6 + hash(item.name) * 1.1;
+  if (rare) {
+    if (/gloves|wraps/i.test(item.name))
+      return round(350 * noise * (0.8 + hash(item.name + "g") * 3));
+    const finish = finishValue.find(([re]) => re.test(item.name))?.[1] ?? 190;
+    const factor = knifeFactor.find(([re]) => re.test(item.name))?.[1] ?? 0.9;
+    return round(finish * factor * noise);
+  }
+  const base = { "mil-spec": 0.25, restricted: 1.1, classified: 5.5, covert: 28 }[tier];
+  const weapon = item.name.split(" | ")[0];
+  return round(base * noise * (popular.test(weapon) ? 1.7 : 1));
+}
+
+function round(value) {
+  return Math.max(0.03, Math.round(value * (value < 10 ? 100 : 1)) / (value < 10 ? 100 : 1));
+}
+
+async function download(url, file) {
+  const path = join(skinDir, `${file}.png`);
+  if (existsSync(path)) return;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(String(res.status));
+      writeFileSync(path, Buffer.from(await res.arrayBuffer()));
+      return;
+    } catch (error) {
+      if (attempt === 3) throw new Error(`Could not download ${url}`, { cause: error });
+    }
+  }
+}
+
+const crates = await (await fetch(api)).json();
+const cases = crates
+  .filter((crate) => crate.type === "Case" && !skip.has(crate.name))
+  .sort((a, b) => String(b.first_sale_date).localeCompare(String(a.first_sale_date)));
+
+const downloads = new Map();
+const prices = {};
+const out = [];
+
+function addItem(raw, tier, rare) {
+  const [weapon, ...rest] = raw.name.split(" | ");
+  const item = { weapon, name: rest.join(" | ") || "Vanilla", image: slug(raw.name) };
+  downloads.set(item.image, `${raw.image}/256fx192f`);
+  prices[`${item.weapon} ${item.name}`] = price(raw, tier, rare);
+  return item;
+}
+
+for (const crate of cases) {
+  const tiers = new Map();
+  for (const raw of crate.contains) {
+    const info = tierOf[raw.rarity.id];
+    if (!info) continue;
+    const tier = tiers.get(info[0]) ?? { id: info[0], label: info[1], chance: info[2], items: [] };
+    tier.items.push(addItem(raw, info[0], false));
+    tiers.set(info[0], tier);
+  }
+  const rare = crate.contains_rare ?? [];
+  const step = Math.max(1, Math.floor(rare.length / 8));
+  const picked = rare.filter((_, index) => index % step === 0).slice(0, 8);
+  const list = [...tiers.values()];
+  if (picked.length) {
+    list.push({
+      id: "rare-special",
+      label: "Rare Special Item",
+      chance: rareChance,
+      items: picked.map((raw) => addItem(raw, "rare", true)),
+    });
+  }
+  const total = list.reduce((sum, tier) => sum + tier.chance, 0);
+  let running = 0;
+  list.forEach((tier, index) => {
+    tier.chance =
+      index === list.length - 1
+        ? Math.round((100 - running) * 1000) / 1000
+        : Math.round((tier.chance / total) * 100 * 1000) / 1000;
+    running += tier.chance;
+  });
+  const id = slug(crate.name);
+  downloads.set(`${id}-case`, `${crate.image}/512fx384f`);
+  out.push({ id, name: crate.name, image: `${id}-case`, price: 2.5, tiers: list });
+}
+
+const queue = [...downloads];
+await Promise.all(
+  Array.from({ length: 8 }, async () => {
+    for (let next = queue.pop(); next; next = queue.pop()) await download(next[1], next[0]);
+  }),
+);
+
+const header = `// Generated by scripts/gen-cases.mjs from the ByMykel CSGO-API. Prices are estimates.\n`;
+writeFileSync(
+  join(root, "src", "generated-cases.ts"),
+  `${header}import type { CaseDefinition } from "./case-data";\n\nexport const generatedCases: CaseDefinition[] = ${JSON.stringify(out, null, 2)};\n\nexport const generatedPrices: Record<string, number> = ${JSON.stringify(prices, null, 2)};\n`,
+);
+console.log(`${out.length} cases, ${downloads.size} images`);

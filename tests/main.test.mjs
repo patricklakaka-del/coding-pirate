@@ -5,7 +5,12 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("Recoil Case simulator entry point", () => {
   it("renders the case simulator and installs its opening interaction", async () => {
-    const app = { innerHTML: "", addEventListener: vi.fn() };
+    const app = {
+      innerHTML: "",
+      addEventListener: vi.fn(),
+      querySelector: () => null,
+      querySelectorAll: () => [],
+    };
     const querySelector = vi.fn(() => app);
     vi.stubGlobal("document", { querySelector });
 
@@ -15,7 +20,7 @@ describe("Recoil Case simulator entry point", () => {
     expect(app.innerHTML).toContain("COUNTER-STRIKE 2 CASE SIMULATOR");
     expect(app.innerHTML).toContain("The loot pool");
     expect(app.innerHTML).toContain("Drop odds");
-    expect(app.innerHTML.match(/<img class="skin-photo/g)).toHaveLength(20);
+    expect(app.innerHTML.match(/<img class="skin-photo/g)).toHaveLength(21);
     expect(app.innerHTML).toContain('src="./skins/recoil-case.png"');
     expect(app.innerHTML).toContain('src="./skins/ak-47.png"');
     expect(app.innerHTML).toContain("skin-chromatic-aberration");

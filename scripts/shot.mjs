@@ -152,6 +152,15 @@ async function checkPage(browser, port, scenario) {
         weaponArt: document.querySelectorAll("#loot-pool img.skin-photo").length,
         loadedWeaponArt: [...document.querySelectorAll("#loot-pool img.skin-photo")]
           .filter(image => image.complete && image.naturalWidth > 0).length,
+        clippedWeaponArt: [...document.querySelectorAll("#loot-pool img.skin-photo")]
+          .filter(image => {
+            const imageBounds = image.getBoundingClientRect();
+            const artBounds = image.parentElement.getBoundingClientRect();
+            return imageBounds.left < artBounds.left - 0.5 ||
+              imageBounds.right > artBounds.right + 0.5 ||
+              imageBounds.top < artBounds.top - 0.5 ||
+              imageBounds.bottom > artBounds.bottom + 0.5;
+          }).map(image => image.getAttribute("src")),
         caseArt: document.querySelector(".case-photo")?.complete &&
           document.querySelector(".case-photo")?.naturalWidth > 0,
         openingControl: openButton?.textContent.includes("Open the case") &&
@@ -177,9 +186,10 @@ async function checkPage(browser, port, scenario) {
     );
     assert.equal(page.viewport, "width=device-width, initial-scale=1.0");
     assert.equal(page.rarityRows, 5, "Discover all rarity odds rows.");
-    assert.equal(page.poolItems, 20, "Render the selected Recoil Case item pool.");
-    assert.equal(page.weaponArt, 20, "Every loot pool item must have custom artwork.");
-    assert.equal(page.loadedWeaponArt, 20, "All item photos must load successfully.");
+    assert.equal(page.poolItems, 21, "Render the selected Recoil Case item pool.");
+    assert.equal(page.weaponArt, 21, "Every loot pool item must have custom artwork.");
+    assert.equal(page.loadedWeaponArt, 21, "All item photos must load successfully.");
+    assert.deepEqual(page.clippedWeaponArt, [], "Item photos must fit inside their artwork area.");
     assert.ok(page.caseArt, "The supplied case photo must load successfully.");
     assert.ok(page.openingControl, "The enabled case button and live result status must render.");
     assert.ok(
