@@ -128,7 +128,7 @@ for (const crate of cases) {
   });
   const id = slug(crate.name);
   downloads.set(`${id}-case`, `${crate.image}/512fx384f`);
-  out.push({ id, name: crate.name, image: `${id}-case`, price: 2.5, tiers: list });
+  out.push({ id, name: crate.name, image: `${id}-case`, price: 0, tiers: list });
 }
 
 const queue = [...downloads];

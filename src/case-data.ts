@@ -1,4 +1,5 @@
 import { generatedCases } from "./generated-cases";
+import { casePrices, keyPrice } from "./generated-prices";
 import { rollWear, type Wear } from "./wear";
 
 export type RarityId = "mil-spec" | "restricted" | "classified" | "covert" | "rare-special";
@@ -154,7 +155,7 @@ export const feverTiers: RarityTier[] = [
   },
 ];
 
-export const cases: CaseDefinition[] = [
+const baseCases: CaseDefinition[] = [
   {
     id: "recoil",
     name: "Recoil Case",
@@ -171,6 +172,12 @@ export const cases: CaseDefinition[] = [
   },
   ...generatedCases,
 ];
+
+// Real Steam market price of the case plus the key needed to open it.
+export const cases: CaseDefinition[] = baseCases.map((entry) => ({
+  ...entry,
+  price: Math.round(((casePrices[entry.name] ?? 0.5) + keyPrice) * 100) / 100,
+}));
 
 export function rollCaseDrop(
   random: () => number = Math.random,

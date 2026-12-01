@@ -1,6 +1,7 @@
 import type { CaseDrop, CaseItem } from "./case-data";
 import { generatedPrices } from "./generated-cases";
-import { wearMultiplier } from "./wear";
+import { realPrices, realTrend } from "./generated-prices";
+import { wearMultiplier, type Wear } from "./wear";
 
 // Approximate Steam Community Market prices in USD (Field-Tested, no StatTrak).
 // The simulator has no network access, so prices drift on a deterministic,
@@ -52,39 +53,43 @@ const handPrices: Record<string, number> = {
 
 const basePrices: Record<string, number> = { ...generatedPrices, ...handPrices };
 
-const hourMs = 3_600_000;
-
-function seedOf(key: string): number {
-  let hash = 0;
-  for (const char of key) hash = (hash * 31 + char.charCodeAt(0)) % 100_003;
-  return hash / 100_003;
-}
-
 export function itemKey(item: CaseItem): string {
   return `${item.weapon} ${item.name}`;
 }
 
-export function marketPrice(item: CaseItem, time: number = Date.now()): number {
-  const key = itemKey(item);
-  const base = basePrices[key];
-  if (base === undefined) throw new Error(`No market price is defined for ${key}.`);
+const wearOrder = ["factory-new", "minimal-wear", "field-tested", "well-worn", "battle-scarred"];
 
-  const hour = Math.floor(time / hourMs);
-  const seed = seedOf(key) * 100;
-  const factor = 1 + 0.07 * Math.sin(hour / 9 + seed) + 0.03 * Math.sin(hour / 2.7 + seed * 1.7);
-  return Math.round(base * factor * 100) / 100;
+// Real Steam Community Market price for this exact exterior, or 0 when it is not listed.
+function realPrice(item: CaseItem, wear?: Wear): number {
+  const row = realPrices[itemKey(item)];
+  if (!row) return 0;
+  const index = wearOrder.indexOf(wear?.condition.id ?? "field-tested") + (wear?.statTrak ? 5 : 0);
+  return row[index] ?? 0;
 }
 
-export function dropPrice(drop: CaseDrop, time: number = Date.now()): number {
-  const price = marketPrice(drop.item, time);
-  if (!drop.wear) return price;
-  const base = basePrices[itemKey(drop.item)] ?? price;
-  return Math.round(price * wearMultiplier(drop.item, base, drop.wear) * 100) / 100;
+// The Field-Tested price, or the nearest listed exterior for items that never wear that far.
+function anchorPrice(item: CaseItem): number {
+  const row = realPrices[itemKey(item)];
+  const listed = [2, 1, 0, 3, 4].map((index) => row?.[index] ?? 0).find((value) => value > 0);
+  const base = listed ?? basePrices[itemKey(item)];
+  if (base === undefined) throw new Error(`No market price is defined for ${itemKey(item)}.`);
+  return base;
 }
 
-export function dayChange(item: CaseItem, time: number = Date.now()): number {
-  const before = marketPrice(item, time - 24 * hourMs);
-  return (marketPrice(item, time) - before) / before;
+export function marketPrice(item: CaseItem): number {
+  return anchorPrice(item);
+}
+
+export function dropPrice(drop: CaseDrop): number {
+  if (!drop.wear) return marketPrice(drop.item);
+  const real = realPrice(drop.item, drop.wear);
+  if (real > 0) return real;
+  const base = anchorPrice(drop.item);
+  return Math.round(base * wearMultiplier(drop.item, base, drop.wear) * 100) / 100;
+}
+
+export function dayChange(item: CaseItem): number {
+  return realTrend[itemKey(item)] ?? 0;
 }
 
 export function formatPrice(value: number): string {
